@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grammar Catch - 語順キャッチャー -</title>
+    <style>
+        body { font-family: 'Hiragino Kaku Gothic ProN', sans-serif; background-color: #2c3e50; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; overflow: hidden; color: white; touch-action: none; }
+        
+        .game-container { 
+            width: 100%; max-width: 800px; height: 100%; max-height: 850px; 
+            background-color: #5c4033; /* グラウンドの土の色で下部を自然に埋める */
+            background-image: url('https://github.com/shojinottenglish/softball-picture-1/blob/main/Erase_shadows_cast_on_ground_202608031054.jpeg?raw=true'); 
+            background-size: 100% auto; /* 拡大しすぎず、横幅100%で画像全体を表示 */
+            background-repeat: no-repeat;
+            background-position: center top; /* 画像を上に配置 */
+            position: relative; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 0 20px rgba(0,0,0,0.5); 
+        }
+        
+        .header { padding: 8px 15px; background: rgba(52, 152, 219, 0.7); backdrop-filter: blur(5px); text-align: center; z-index: 10; border-bottom: 2px solid #f1c40f; }
+        .score-board { display: flex; justify-content: space-between; font-weight: bold; font-size: 1.1em; margin-bottom: 3px; color: #f1c40f; text-shadow: 1px 1px 0 #000;}
+        .target-sentence { font-size: 1.2em; font-weight: bold; background: rgba(231, 76, 60, 0.9); padding: 6px; border-radius: 5px; text-shadow: 1px 1px 0 #000; letter-spacing: 1px; word-break: break-all;}
+        
+        .road { flex: 1; position: relative; perspective: 300px; background: transparent; overflow: hidden; }
+        
+        .player { 
+            position: absolute; bottom: 20px; width: 150px; height: 150px; 
+            z-index: 25; transition: left 0.1s ease-out; 
+            filter: drop-shadow(0 10px 5px rgba(0,0,0,0.5)); 
+            transform-origin: bottom center;
+            display: flex; align-items: center; justify-content: center;
+        }
+        
+        .catch-anim { animation: gloveClose 0.2s ease-in-out; }
+        @keyframes gloveClose { 0% { transform: scale(1) translateX(-50%); } 50% { transform: scale(0.8) translateY(10px) translateX(-50%); filter: brightness(1.2); } 100% { transform: scale(1) translateX(-50%); } }
+
+        .wall-row { position: absolute; top: 30%; width: 100%; display: flex; justify-content: space-evenly; z-index: 5; transform-origin: 50% 50%; }
+        
+        .wall-container {
+            width: 33.3%;
+            display: flex;
+            justify-content: center;
+        }
+
+        .wall { 
+            width: 110px; height: 110px; 
+            background: radial-gradient(circle at 30% 30%, #ffffcc, #ccff33, #8fbf00);
+            border-radius: 50%; 
+            color: #111; font-weight: bold; font-size: 1.4em; text-align: center; 
+            display: flex; align-items: center; justify-content: center; 
+            box-shadow: inset -5px -5px 15px rgba(0,0,0,0.3), 5px 10px 10px rgba(0,0,0,0.4);
+            position: relative;
+            word-break: break-all; line-height: 1.1; padding: 10px;
+        }
+        
+        .spin { animation: spinBall 3s linear infinite; }
+        .wall-text { position: absolute; z-index: 6; text-shadow: 1px 1px 0 rgba(255,255,255,0.9), -1px -1px 0 rgba(255,255,255,0.9); pointer-events: none; font-weight: 900; color: #111; }
+        
+        @keyframes spinBall { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .wall.broken { transform: scale(0); opacity: 0; transition: all 0.2s; }
+        .wall.wrong { background: radial-gradient(circle at 30% 30%, #ff7675, #e74c3c, #c0392b); color: white; transform: scale(1.3); transition: all 0.1s;}
+
+        .overlay { position: absolute; top:0; left:0; right:0; bottom:0; background: rgba(0,0,0,0.85); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 30; text-align: center; padding: 20px;}
+        .title { color: #f1c40f; font-size: 2.2em; font-weight: bold; margin-bottom: 20px; text-shadow: 2px 2px 0 #d35400;}
+        .difficulty-btns { display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; }
+        .start-btn { padding: 12px 30px; font-size: 1.3em; background: #e74c3c; color: white; border: none; border-radius: 30px; cursor: pointer; font-weight: bold; box-shadow: 0 5px 0 #c0392b; margin: 5px;}
+        .home-btn { padding: 10px 25px; font-size: 1.1em; background: #7f8c8d; color: white; border: none; border-radius: 30px; cursor: pointer; font-weight: bold; box-shadow: 0 4px 0 #7f8c8d; margin: 5px;}
+        .diff-btn { padding: 10px 20px; font-size: 1.1em; background: #3498db; color: white; border: none; border-radius: 20px; cursor: pointer; font-weight: bold; }
+        .diff-btn.active { background: #f1c40f; color: #2c3e50; }
+        .start-btn:active, .home-btn:active { transform: translateY(5px); box-shadow: none; }
+        .hidden { display: none !important; }
+
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-15px); } 75% { transform: translateX(15px); } }
+        .shake { animation: shake 0.3s; }
+        
+        @keyframes flash { 0% { background-color: rgba(255,255,255,0.6); } 100% { background-color: transparent; } }
+        .anim-flash::after { content: ""; position: absolute; top:0; left:0; width:100%; height:100%; pointer-events: none; animation: flash 0.2s; z-index: 26;}
+    </style>
+</head>
+<body>
+    <div class="game-container" id="gameArea">
+        <div class="header">
+            <div class="score-board">
+                <span>OUT: <span id="hpDisplay" style="color:#e74c3c; letter-spacing: 2px;">●●●</span></span>
+                <span>問: <span id="comboDisplay">0</span> / 10</span>
+            </div>
+            <div class="target-sentence" id="targetJp">スタートを押してね！</div>
+            <div id="sentenceProgress" style="font-size: 1.1em; margin-top: 4px; min-height: 24px; color: #ecf0f1; background:rgba(0,0,0,0.3); padding:3px; border-radius:4px;"></div>
+        </div>
+
+        <div class="road" id="road">
+            <div class="wall-row" id="wallRow"></div>
+            <div class="player" id="player" style="left: 50%; transform: translateX(-50%);">
+                <svg viewBox="0 0 100 100" width="150" height="150">
+                    <path d="M 20,80 C 10,60 10,30 30,20 C 40,15 60,15 70,20 C 90,30 90,60 80,80 C 70,100 30,100 20,80 Z" fill="#8B4513" stroke="#5C3A21" stroke-width="3"/>
+                    <path d="M 30,20 L 35,50 M 50,18 L 50,50 M 70,20 L 65,50" stroke="#5C3A21" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M 25,35 L 45,35 M 28,45 L 45,45 M 35,25 L 35,55" stroke="#A0522D" stroke-width="3"/>
+                    <ellipse cx="50" cy="75" rx="32" ry="16" fill="#3E2723"/>
+                </svg>
+            </div>
+        </div>
+
+        <div class="overlay" id="startScreen">
+            <div class="title">Grammar Catch<br><span style="font-size: 0.4em; color: white;">- 語順キャッチャー -</span></div>
+            <p style="line-height: 1.6; margin-bottom: 25px; font-size: 1.1em;">
+                【遊び方】 お題の文法に合う単語をグラブでキャッチしろ！<br>
+                画面の左右をクリックか、矢印キー(← →)で移動。<br>
+                <span style="color:#f1c40f; font-weight:bold; font-size: 1.2em;">10個の英文を完成させたらゲームクリアだ！</span>
+            </p>
+            <div class="difficulty-btns">
+                <button class="diff-btn" onclick="setDifficulty(7, this)">7秒 (県大会)</button>
+                <button class="diff-btn active" onclick="setDifficulty(5, this)">5秒 (全国大会)</button>
+                <button class="diff-btn" onclick="setDifficulty(3, this)">3秒 (世界大会)</button>
+            </div>
+            <button class="start-btn" onclick="startGame()">PLAY BALL!</button>
+        </div>
+
+        <div class="overlay hidden" id="gameOverScreen">
+            <div class="title" style="color: #e74c3c;">3 OUT CHANGE</div>
+            <p id="resultText" style="font-size: 1.1em; margin-bottom: 20px; line-height: 1.5;"></p>
+            <div>
+                <button class="start-btn" onclick="startGame()">RETRY</button>
+                <button class="home-btn" onclick="goHome()">HOME</button>
+            </div>
+        </div>
+
+        <div class="overlay hidden" id="clearScreen">
+            <div class="title" id="clearTitle" style="color: #2ecc71;">GAME SET!</div>
+            <p id="clearText" style="font-size: 1.2em; margin-bottom: 20px; line-height: 1.5;"></p>
+            <div>
+                <button class="start-btn" onclick="startGame()" style="background:#2ecc71; box-shadow: 0 5px 0 #27ae60;">PLAY AGAIN</button>
+                <button class="home-btn" onclick="goHome()">HOME</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const originalTemplates = [
+            { jp: "ツナはそのボールを捕る。", exp: ["Tsuna", "catches", "the", "ball."], c: ["Tsuna", "catches", "catch", "the", "ball.", "is"] },
+            { jp: "ツナはそのボールを捕らない。", exp: ["Tsuna", "does", "not", "catch", "the", "ball."], c: ["Tsuna", "does", "not", "catch", "catches", "the", "ball."] },
+            { jp: "ツナはそのボールを捕りますか？", exp: ["Does", "Tsuna", "catch", "the", "ball?"], c: ["Does", "Tsuna", "catch", "catches", "the", "ball?", "Is"] },
+            { jp: "ツナはそのボールを捕った。", exp: ["Tsuna", "caught", "the", "ball."], c: ["Tsuna", "caught", "catches", "the", "ball.", "was"] },
+            { jp: "ツナはそのボールを捕らなかった。", exp: ["Tsuna", "did", "not", "catch", "the", "ball."], c: ["Tsuna", "did", "not", "catch", "caught", "the", "ball."] },
+            { jp: "ツナはそのボールを捕りましたか？", exp: ["Did", "Tsuna", "catch", "the", "ball?"], c: ["Did", "Tsuna", "catch", "the", "ball?", "Was"] },
+            { jp: "ツナはそのボールを捕るだろう。", exp: ["Tsuna", "will", "catch", "the", "ball."], c: ["Tsuna", "will", "catch", "catches", "the", "ball."] },
+            { jp: "ツナはそのボールを捕らないだろう。", exp: ["Tsuna", "will", "not", "catch", "the", "ball."], c: ["Tsuna", "will", "not", "catch", "the", "ball.", "does"] },
+            { jp: "ツナはそのボールを捕るでしょうか？", exp: ["Will", "Tsuna", "catch", "the", "ball?"], c: ["Will", "Tsuna", "catch", "the", "ball?", "Does"] },
+            { jp: "ツナは今そのボールを捕っている。", exp: ["Tsuna", "is", "catching", "the", "ball."], c: ["Tsuna", "is", "catching", "catch", "the", "ball."] },
+            { jp: "ツナは今そのボールを捕っていない。", exp: ["Tsuna", "is", "not", "catching", "the", "ball."], c: ["Tsuna", "is", "not", "catching", "the", "ball.", "does"] },
+            { jp: "ツナは今そのボールを捕っていますか？", exp: ["Is", "Tsuna", "catching", "the", "ball?"], c: ["Is", "Tsuna", "catching", "the", "ball?", "Does"] },
+            { jp: "ツナはその時そのボールを捕っていた。", exp: ["Tsuna", "was", "catching", "the", "ball."], c: ["Tsuna", "was", "catching", "catch", "the", "ball."] },
+            { jp: "ツナはその時そのボールを捕っていなかった。", exp: ["Tsuna", "was", "not", "catching", "the", "ball."], c: ["Tsuna", "was", "not", "catching", "the", "ball.", "did"] },
+            { jp: "ツナはその時そのボールを捕っていましたか？", exp: ["Was", "Tsuna", "catching", "the", "ball?"], c: ["Was", "Tsuna", "catching", "the", "ball?", "Did"] },
+            { jp: "ツナは(明日の今頃)そのボールを捕っているだろう。", exp: ["Tsuna", "will", "be", "catching", "the", "ball."], c: ["Tsuna", "will", "be", "catching", "the", "ball.", "is"] },
+            { jp: "ツナはそのボールを捕っていないだろう。", exp: ["Tsuna", "will", "not", "be", "catching", "the", "ball."], c: ["Tsuna", "will", "not", "be", "catching", "the", "ball."] },
+            { jp: "ツナはそのボールを捕っているでしょうか？", exp: ["Will", "Tsuna", "be", "catching", "the", "ball?"], c: ["Will", "Tsuna", "be", "catching", "the", "ball?", "Is"] },
+            { jp: "ツナはそのボールを捕ってしまった。", exp: ["Tsuna", "has", "caught", "the", "ball."], c: ["Tsuna", "has", "caught", "catching", "the", "ball."] },
+            { jp: "ツナはそのボールを捕っていない。", exp: ["Tsuna", "has", "not", "caught", "the", "ball."], c: ["Tsuna", "has", "not", "caught", "the", "ball.", "does"] },
+            { jp: "ツナはそのボールを捕ってしまいましたか？", exp: ["Has", "Tsuna", "caught", "the", "ball?"], c: ["Has", "Tsuna", "caught", "the", "ball?", "Does"] },
+            { jp: "ツナは(その時までに)そのボールを捕ってしまっていた。", exp: ["Tsuna", "had", "caught", "the", "ball."], c: ["Tsuna", "had", "caught", "catching", "the", "ball."] },
+            { jp: "ツナはそのボールを捕っていなかった。", exp: ["Tsuna", "had", "not", "caught", "the", "ball."], c: ["Tsuna", "had", "not", "caught", "the", "ball.", "did"] },
+            { jp: "ツナはそのボールを捕っていましたか？", exp: ["Had", "Tsuna", "caught", "the", "ball?"], c: ["Had", "Tsuna", "caught", "the", "ball?", "Did"] },
+            { jp: "ツナはずっとそのボールを捕り続けている。", exp: ["Tsuna", "has", "been", "catching", "the", "ball."], c: ["Tsuna", "has", "been", "catching", "catch", "the", "ball."] },
+            { jp: "ツナはずっとそのボールを捕り続けてはいない。", exp: ["Tsuna", "has", "not", "been", "catching", "the", "ball."], c: ["Tsuna", "has", "not", "been", "catching", "the", "ball."] },
+            { jp: "ツナはずっとそのボールを捕り続けていますか？", exp: ["Has", "Tsuna", "been", "catching", "the", "ball?"], c: ["Has", "Tsuna", "been", "catching", "the", "ball?", "Is"] },
+            { jp: "ツナはそのボールを捕ることができる。", exp: ["Tsuna", "can", "catch", "the", "ball."], c: ["Tsuna", "can", "catch", "catches", "the", "ball."] },
+            { jp: "ツナはそのボールを捕ることができない。", exp: ["Tsuna", "can", "not", "catch", "the", "ball."], c: ["Tsuna", "can", "not", "catch", "the", "ball.", "does"] },
+            { jp: "ツナはそのボールを捕ることができますか？", exp: ["Can", "Tsuna", "catch", "the", "ball?"], c: ["Can", "Tsuna", "catch", "the", "ball?", "Does"] },
+            { jp: "ツナはそのボールを捕らなければならない。", exp: ["Tsuna", "must", "catch", "the", "ball."], c: ["Tsuna", "must", "catch", "the", "ball.", "is"] },
+            { jp: "ツナはそのボールを捕ってはいけない。", exp: ["Tsuna", "must", "not", "catch", "the", "ball."], c: ["Tsuna", "must", "not", "catch", "the", "ball."] },
+            { jp: "ツナはそのボールを捕らなければなりませんか？", exp: ["Must", "Tsuna", "catch", "the", "ball?"], c: ["Must", "Tsuna", "catch", "the", "ball?", "Does"] },
+            { jp: "ツナはそのボールを捕るかもしれない。", exp: ["Tsuna", "may", "catch", "the", "ball."], c: ["Tsuna", "may", "catch", "the", "ball.", "will"] },
+            { jp: "ツナはそのボールを捕らないかもしれない。", exp: ["Tsuna", "may", "not", "catch", "the", "ball."], c: ["Tsuna", "may", "not", "catch", "the", "ball."] },
+            { jp: "ツナはそのボールを捕ってもよいですか？", exp: ["May", "Tsuna", "catch", "the", "ball?"], c: ["May", "Tsuna", "catch", "the", "ball?", "Is"] },
+            { jp: "ツナはそのボールを捕るべきだ。", exp: ["Tsuna", "should", "catch", "the", "ball."], c: ["Tsuna", "should", "catch", "the", "ball."] },
+            { jp: "ツナはそのボールを捕るべきではない。", exp: ["Tsuna", "should", "not", "catch", "the", "ball."], c: ["Tsuna", "should", "not", "catch", "the", "ball."] },
+            { jp: "ツナはそのボールを捕るべきですか？", exp: ["Should", "Tsuna", "catch", "the", "ball?"], c: ["Should", "Tsuna", "catch", "the", "ball?", "Does"] },
+            { jp: "ツナはそのボールを捕る予定だ。", exp: ["Tsuna", "is", "going", "to", "catch", "the", "ball."], c: ["Tsuna", "is", "going", "to", "catch", "the", "ball.", "will"] },
+            { jp: "ツナはそのボールを捕る予定ではない。", exp: ["Tsuna", "is", "not", "going", "to", "catch", "the", "ball."], c: ["Tsuna", "is", "not", "going", "to", "catch", "the", "ball.", "does"] },
+            { jp: "ツナはそのボールを捕る予定ですか？", exp: ["Is", "Tsuna", "going", "to", "catch", "the", "ball?"], c: ["Is", "Tsuna", "going", "to", "catch", "the", "ball?", "Does"] },
+            { jp: "ツナはそのボールを捕るつもりだった。", exp: ["Tsuna", "was", "going", "to", "catch", "the", "ball."], c: ["Tsuna", "was", "going", "to", "catch", "the", "ball.", "is"] },
+            { jp: "ツナはそのボールを捕るつもりではなかった。", exp: ["Tsuna", "was", "not", "going", "to", "catch", "the", "ball."], c: ["Tsuna", "was", "not", "going", "to", "catch", "the", "ball.", "did"] },
+            { jp: "ツナはそのボールを捕るつもりでしたか？", exp: ["Was", "Tsuna", "going", "to", "catch", "the", "ball?"], c: ["Was", "Tsuna", "going", "to", "catch", "the", "ball?", "Did"] },
+            { jp: "ツナはそのボールを捕らなければならない。", exp: ["Tsuna", "has", "to", "catch", "the", "ball."], c: ["Tsuna", "has", "to", "catch", "catches", "the", "ball."] },
+            { jp: "ツナはそのボールを捕る必要はない。", exp: ["Tsuna", "does", "not", "have", "to", "catch", "the", "ball."], c: ["Tsuna", "does", "not", "have", "to", "catch", "the", "ball.", "has"] },
+            { jp: "ツナはそのボールを捕らなければなりませんか？", exp: ["Does", "Tsuna", "have", "to", "catch", "the", "ball?"], c: ["Does", "Tsuna", "have", "to", "catch", "the", "ball?", "Has"] },
+            { jp: "ツナはそのボールを捕らなければならなかった。", exp: ["Tsuna", "had", "to", "catch", "the", "ball."], c: ["Tsuna", "had", "to", "catch", "caught", "the", "ball."] },
+            { jp: "ツナはそのボールを捕る必要はなかった。", exp: ["Tsuna", "did", "not", "have", "to", "catch", "the", "ball."], c: ["Tsuna", "did", "not", "have", "to", "catch", "the", "ball.", "had"] },
+            { jp: "ツナはそのボールを捕らなければなりませんでしたか？", exp: ["Did", "Tsuna", "have", "to", "catch", "the", "ball?"], c: ["Did", "Tsuna", "have", "to", "catch", "the", "ball?", "Had"] },
+            { jp: "ツナはそのボールを捕ることができる。", exp: ["Tsuna", "is", "able", "to", "catch", "the", "ball."], c: ["Tsuna", "is", "able", "to", "catch", "the", "ball.", "can"] },
+            { jp: "ツナはそのボールを捕ることができない。", exp: ["Tsuna", "is", "not", "able", "to", "catch", "the", "ball."], c: ["Tsuna", "is", "not", "able", "to", "catch", "the", "ball.", "does"] },
+            { jp: "ツナはそのボールを捕ることができますか？", exp: ["Is", "Tsuna", "able", "to", "catch", "the", "ball?"], c: ["Is", "Tsuna", "able", "to", "catch", "the", "ball?", "Does"] },
+            { jp: "ツナはそのボールを捕ることができるようになるだろう。", exp: ["Tsuna", "will", "be", "able", "to", "catch", "the", "ball."], c: ["Tsuna", "will", "be", "able", "to", "catch", "the", "ball.", "is"] },
+            { jp: "ツナはそのボールを捕ることができるようにはならないだろう。", exp: ["Tsuna", "will", "not", "be", "able", "to", "catch", "the", "ball."], c: ["Tsuna", "will", "not", "be", "able", "to", "catch", "the", "ball."] },
+            { jp: "ツナはそのボールを捕ることができるようになるでしょうか？", exp: ["Will", "Tsuna", "be", "able", "to", "catch", "the", "ball?"], c: ["Will", "Tsuna", "be", "able", "to", "catch", "the", "ball?", "Is"] },
+            { jp: "そのボールはツナによって捕られる。", exp: ["The", "ball", "is", "caught", "by", "Tsuna."], c: ["The", "ball", "is", "caught", "by", "Tsuna.", "does"] },
+            { jp: "そのボールはツナによって捕られない。", exp: ["The", "ball", "is", "not", "caught", "by", "Tsuna."], c: ["The", "ball", "is", "not", "caught", "by", "Tsuna."] },
+            { jp: "そのボールはツナによって捕られますか？", exp: ["Is", "the", "ball", "caught", "by", "Tsuna?"], c: ["Is", "the", "ball", "caught", "by", "Tsuna?", "Does"] },
+            { jp: "そのボールはツナによって捕られた。", exp: ["The", "ball", "was", "caught", "by", "Tsuna."], c: ["The", "ball", "was", "caught", "by", "Tsuna.", "is"] },
+            { jp: "そのボールはツナによって捕られなかった。", exp: ["The", "ball", "was", "not", "caught", "by", "Tsuna."], c: ["The", "ball", "was", "not", "caught", "by", "Tsuna.", "did"] },
+            { jp: "そのボールはツナによって捕られましたか？", exp: ["Was", "the", "ball", "caught", "by", "Tsuna?"], c: ["Was", "the", "ball", "caught", "by", "Tsuna?", "Did"] },
+            { jp: "そのボールはツナによって捕られるだろう。", exp: ["The", "ball", "will", "be", "caught", "by", "Tsuna."], c: ["The", "ball", "will", "be", "caught", "by", "Tsuna.", "is"] },
+            { jp: "そのボールはツナによって捕られないだろう。", exp: ["The", "ball", "will", "not", "be", "caught", "by", "Tsuna."], c: ["The", "ball", "will", "not", "be", "caught", "by", "Tsuna."] },
+            { jp: "そのボールはツナによって捕られるでしょうか？", exp: ["Will", "the", "ball", "be", "caught", "by", "Tsuna?"], c: ["Will", "the", "ball", "be", "caught", "by", "Tsuna?", "Is"] },
+            { jp: "そのボールはツナによって捕られることができる。", exp: ["The", "ball", "can", "be", "caught", "by", "Tsuna."], c: ["The", "ball", "can", "be", "caught", "by", "Tsuna.", "is"] },
+            { jp: "そのボールはツナによって捕られることはできない。", exp: ["The", "ball", "can", "not", "be", "caught", "by", "Tsuna."], c: ["The", "ball", "can", "not", "be", "caught", "by", "Tsuna."] },
+            { jp: "そのボールはツナによって捕られることができますか？", exp: ["Can", "the", "ball", "be", "caught", "by", "Tsuna?"], c: ["Can", "the", "ball", "be", "caught", "by", "Tsuna?", "Is"] },
+            { jp: "そのボールはツナによって捕られてしまった。", exp: ["The", "ball", "has", "been", "caught", "by", "Tsuna."], c: ["The", "ball", "has", "been", "caught", "by", "Tsuna.", "is"] },
+            { jp: "そのボールはツナによって捕られてはいない。", exp: ["The", "ball", "has", "not", "been", "caught", "by", "Tsuna."], c: ["The", "ball", "has", "not", "been", "caught", "by", "Tsuna."] },
+            { jp: "そのボールはツナによって捕られましたか？", exp: ["Has", "the", "ball", "been", "caught", "by", "Tsuna?"], c: ["Has", "the", "ball", "been", "caught", "by", "Tsuna?", "Is"] },
+            { jp: "そのボールを捕れ、ツナ！", exp: ["Catch", "the", "ball,", "Tsuna!"], c: ["Catch", "the", "ball,", "Tsuna!", "Catches"] },
+            { jp: "そのボールを捕るな、ツナ！", exp: ["Do", "not", "catch", "the", "ball,", "Tsuna!"], c: ["Do", "not", "catch", "the", "ball,", "Tsuna!", "Does"] },
+            { jp: "ツナはそのボールを捕りたい。", exp: ["Tsuna", "wants", "to", "catch", "the", "ball."], c: ["Tsuna", "wants", "to", "catch", "catching", "the", "ball."] },
+            { jp: "ツナはそのボールを捕りたくない。", exp: ["Tsuna", "does", "not", "want", "to", "catch", "the", "ball."], c: ["Tsuna", "does", "not", "want", "to", "catch", "the", "ball."] },
+            { jp: "ツナはそのボールを捕りたいですか？", exp: ["Does", "Tsuna", "want", "to", "catch", "the", "ball?"], c: ["Does", "Tsuna", "want", "to", "catch", "the", "ball?", "Is"] },
+            { jp: "ツナはそのボールを捕ることを練習する。", exp: ["Tsuna", "practices", "catching", "the", "ball."], c: ["Tsuna", "practices", "catching", "to catch", "the", "ball."] },
+            { jp: "ツナはそのボールを捕ることを練習しない。", exp: ["Tsuna", "does", "not", "practice", "catching", "the", "ball."], c: ["Tsuna", "does", "not", "practice", "catching", "the", "ball."] },
+            { jp: "ツナはそのボールを捕ることを練習しますか？", exp: ["Does", "Tsuna", "practice", "catching", "the", "ball?"], c: ["Does", "Tsuna", "practice", "catching", "the", "ball?", "Is"] },
+            { jp: "そのボールを捕っている少年はツナだ。", exp: ["The", "boy", "catching", "the", "ball", "is", "Tsuna."], c: ["The", "boy", "catching", "the", "ball", "is", "Tsuna.", "catch"] },
+            { jp: "そのボールを捕っている少年はツナではない。", exp: ["The", "boy", "catching", "the", "ball", "is", "not", "Tsuna."], c: ["The", "boy", "catching", "the", "ball", "is", "not", "Tsuna.", "does"] },
+            { jp: "そのボールを捕っている少年はツナですか？", exp: ["Is", "the", "boy", "catching", "the", "ball", "Tsuna?"], c: ["Is", "the", "boy", "catching", "the", "ball", "Tsuna?", "Does"] },
+            { jp: "ツナによって捕られたボールは速い。", exp: ["The", "ball", "caught", "by", "Tsuna", "is", "fast."], c: ["The", "ball", "caught", "by", "Tsuna", "is", "fast.", "catching"] },
+            { jp: "ツナによって捕られたボールは速くない。", exp: ["The", "ball", "caught", "by", "Tsuna", "is", "not", "fast."], c: ["The", "ball", "caught", "by", "Tsuna", "is", "not", "fast.", "does"] },
+            { jp: "ツナによって捕られたボールは速いですか？", exp: ["Is", "the", "ball", "caught", "by", "Tsuna", "fast?"], c: ["Is", "the", "ball", "caught", "by", "Tsuna", "fast?", "Does"] },
+            { jp: "ツナがそのボールを捕ってくれればいいのに。", exp: ["I", "wish", "Tsuna", "caught", "the", "ball."], c: ["I", "wish", "Tsuna", "caught", "catches", "the", "ball."] },
+            { jp: "ツナがそのボールを捕らなければいいのに。", exp: ["I", "wish", "Tsuna", "did", "not", "catch", "the", "ball."], c: ["I", "wish", "Tsuna", "did", "not", "catch", "the", "ball.", "does"] },
+            { jp: "あなたは、ツナがそのボールを捕ってくれればいいのにと思いますか？", exp: ["Do", "you", "wish", "Tsuna", "caught", "the", "ball?"], c: ["Do", "you", "wish", "Tsuna", "caught", "the", "ball?", "Did"] },
+            { jp: "もしツナがそのボールを捕れば、チームは勝つのに。", exp: ["If", "Tsuna", "caught", "the", "ball,", "our", "team", "would", "win."], c: ["If", "Tsuna", "caught", "the", "ball,", "our", "team", "would", "win.", "will"] },
+            { jp: "もしツナがそのボールを捕っても、チームは勝たないだろうに。", exp: ["If", "Tsuna", "caught", "the", "ball,", "our", "team", "would", "not", "win."], c: ["If", "Tsuna", "caught", "the", "ball,", "our", "team", "would", "not", "win.", "will"] },
+            { jp: "もしツナがそのボールを捕れば、チームは勝つでしょうか？", exp: ["If", "Tsuna", "caught", "the", "ball,", "would", "our", "team", "win?"], c: ["If", "Tsuna", "caught", "the", "ball,", "would", "our", "team", "win?", "will"] }
+        ];
+
+        const dummyWordsList = Array.from(new Set(originalTemplates.flatMap(t => t.c)));
+        const TARGET_SCORE = 10; 
+        
+        let availableTemplates = []; 
+        let hp = 3; 
+        let score = 0; 
+        let currentLane = 1; 
+        let selectedSeconds = 5; 
+        
+        let currentSentence = null;
+        let expectedWords = [];
+        let currentWordIndex = 0;
+        let builtSentence = [];
+        
+        let gameLoop;
+        
+        let startTime = null; 
+        let activeWallRow = null;
+        let currentChoices = [];
+        let isInvincible = false;
+
+        const road = document.getElementById('road');
+        const wallRow = document.getElementById('wallRow');
+        const player = document.getElementById('player');
+        const hpDisplay = document.getElementById('hpDisplay');
+        const comboDisplay = document.getElementById('comboDisplay');
+        const targetJp = document.getElementById('targetJp');
+        const sentenceProgress = document.getElementById('sentenceProgress');
+        const gameArea = document.getElementById('gameArea');
+        
+        function setDifficulty(sec, btn) {
+            selectedSeconds = sec;
+            document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+
+        function movePlayer(direction) {
+            if (direction === 'left' && currentLane > 0) currentLane--;
+            if (direction === 'right' && currentLane < 2) currentLane++;
+            const positions = ['16.6%', '50%', '83.3%'];
+            player.style.left = positions[currentLane];
+        }
+
+        road.addEventListener('click', (e) => {
+            const rect = road.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            if (clickX < rect.width / 2) {
+                movePlayer('left');
+            } else {
+                movePlayer('right');
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') movePlayer('left');
+            if (e.key === 'ArrowRight') movePlayer('right');
+        });
+
+        function loadNextSentence() {
+            if (availableTemplates.length === 0) {
+                availableTemplates = [...originalTemplates];
+            }
+            
+            const randomIndex = Math.floor(Math.random() * availableTemplates.length);
+            const template = availableTemplates.splice(randomIndex, 1)[0];
+            
+            currentSentence = template;
+            expectedWords = [...template.exp];
+            currentWordIndex = 0;
+            builtSentence = [];
+            targetJp.textContent = template.jp;
+            updateProgress();
+            spawnWall();
+        }
+
+        function updateProgress() {
+            let html = builtSentence.join(" ") + " ";
+            if (currentWordIndex < expectedWords.length) {
+                html += `<span style="color:#f1c40f;">[ ? ]</span>`;
+            }
+            sentenceProgress.innerHTML = html;
+        }
+
+        function getChoices(template) {
+            const correctWord = expectedWords[currentWordIndex];
+            if (template.c) {
+                let choices = [...template.c];
+                choices = choices.filter(w => w !== correctWord);
+                choices.sort(() => Math.random() - 0.5);
+                return [correctWord, choices[0], choices[1]].sort(() => Math.random() - 0.5);
+            }
+            let dummies = dummyWordsList.filter(w => w !== correctWord).sort(() => Math.random() - 0.5);
+            return [correctWord, dummies[0], dummies[1]].sort(() => Math.random() - 0.5);
+        }
+
+        function spawnWall() {
+            wallRow.innerHTML = '';
+            startTime = null; 
+            currentChoices = getChoices(currentSentence);
+            
+            currentChoices.forEach(word => {
+                const wallContainer = document.createElement('div');
+                wallContainer.className = 'wall-container';
+                
+                const wall = document.createElement('div');
+                wall.className = 'wall spin'; 
+                
+                const bg = document.createElement('div');
+                bg.style.width = "100%"; bg.style.height = "100%"; bg.style.position = "absolute"; bg.style.borderRadius = "50%";
+                bg.innerHTML = `<svg viewBox="0 0 100 100" style="position:absolute; width:100%; height:100%; opacity:0.6;"><path d="M 15,50 Q 50,15 85,50" fill="transparent" stroke="#e74c3c" stroke-width="4" stroke-dasharray="5,5"/><path d="M 15,50 Q 50,85 85,50" fill="transparent" stroke="#e74c3c" stroke-width="4" stroke-dasharray="5,5"/></svg>`;
+                wall.appendChild(bg);
+                
+                const text = document.createElement('div');
+                text.className = 'wall-text';
+                text.textContent = word;
+                text.style.animation = "spinBall 3s linear infinite reverse";
+                
+                wall.appendChild(text);
+                wallContainer.appendChild(wall);
+                wallRow.appendChild(wallContainer);
+            });
+            activeWallRow = wallRow;
+        }
+
+        function update(timestamp) {
+            if (!activeWallRow) return;
+
+            // 最初に呼び出されたときの時間を記録
+            if (!startTime) startTime = timestamp;
+            const elapsed = timestamp - startTime; // 経過時間（ミリ秒）
+            
+            // 選択した秒数(selectedSeconds)に基づいて正確に進行度(0.0〜1.0)を計算
+            const travelRatio = Math.min(1, elapsed / (selectedSeconds * 1000));
+
+            // 移動の軌道（手前に来るほど速く迫る立体感はそのまま維持）
+            const easeInRatioY = Math.pow(travelRatio, 1.8);
+            
+            // サイズの変化（文字を早く読ませるため、序盤にサッと大きくなるカーブに変更）
+            const easeInRatioScale = Math.pow(travelRatio, 0.6);
+
+            const roadHeight = road.offsetHeight - 50; 
+            
+            // Y座標: ボールの出どころをピッチャーのおなか辺り(画面上部から約32%の位置)
+            const startTop = roadHeight * 0.32; 
+            const endTop = roadHeight - 130;
+
+            // スケール: 初期サイズを大きくし(0.25)、序盤で一気に読めるサイズまで広げる
+            const scale = 0.25 + (0.75 * easeInRatioScale);
+            activeWallRow.style.transform = `scale(${scale})`;
+            activeWallRow.style.top = (startTop + easeInRatioY * (endTop - startTop)) + 'px';
+
+            if (travelRatio >= 1.0 && !isInvincible) {
+                checkCollision();
+            }
+
+            gameLoop = requestAnimationFrame(update);
+        }
+
+        function checkCollision() {
+            isInvincible = true;
+            const correctWord = expectedWords[currentWordIndex];
+            const hitWord = currentChoices[currentLane];
+            const wallContainers = activeWallRow.children;
+            const hitBall = wallContainers[currentLane].firstChild;
+            
+            if (hitWord === correctWord) {
+                hitBall.classList.remove('spin');
+                hitBall.classList.add('broken');
+                
+                player.classList.remove('catch-anim');
+                void player.offsetWidth; 
+                player.classList.add('catch-anim');
+                
+                gameArea.classList.add('anim-flash');
+                setTimeout(() => gameArea.classList.remove('anim-flash'), 200);
+
+                builtSentence.push(correctWord);
+                currentWordIndex++;
+                updateProgress();
+                
+                setTimeout(() => {
+                    if (currentWordIndex >= expectedWords.length) {
+                        score++;
+                        comboDisplay.textContent = score;
+                        
+                        if (score >= TARGET_SCORE) {
+                            gameClear();
+                        } else {
+                            loadNextSentence();
+                        }
+                    } else {
+                        spawnWall();
+                    }
+                    isInvincible = false;
+                }, 200);
+                
+            } else {
+                hitBall.classList.remove('spin');
+                hitBall.classList.add('wrong');
+                document.body.classList.add('shake');
+                setTimeout(() => document.body.classList.remove('shake'), 300);
+                
+                hp--;
+                updateHpDisplay();
+                
+                if (hp <= 0) {
+                    gameOver();
+                } else {
+                    setTimeout(() => {
+                        startTime = null; 
+                        isInvincible = false;
+                        hitBall.classList.remove('wrong');
+                        hitBall.classList.add('spin');
+                    }, 600);
+                }
+            }
+        }
+
+        function updateHpDisplay() {
+            let outs = "";
+            let safeHp = Math.max(0, hp);
+            let remaining = 3 - safeHp;
+            for(let i=0; i<remaining; i++) outs += "🔴";
+            for(let i=0; i<safeHp; i++) outs += "⚪";
+            hpDisplay.innerHTML = outs;
+        }
+
+        function startGame() {
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('clearScreen').classList.add('hidden');
+            
+            if (activeWallRow) {
+                wallRow.innerHTML = "";
+                activeWallRow = null;
+            }
+
+            hp = 3;
+            score = 0;
+            availableTemplates = [...originalTemplates];
+            currentLane = 1;
+            movePlayer(''); 
+            
+            updateHpDisplay();
+            comboDisplay.textContent = score;
+            player.classList.remove('catch-anim');
+            isInvincible = false;
+            
+            if(gameLoop) cancelAnimationFrame(gameLoop);
+            
+            loadNextSentence();
+            gameLoop = requestAnimationFrame(update);
+        }
+
+        function goHome() {
+            cancelAnimationFrame(gameLoop);
+            if (activeWallRow) {
+                wallRow.innerHTML = "";
+                activeWallRow = null;
+            }
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('clearScreen').classList.add('hidden');
+            document.getElementById('startScreen').classList.remove('hidden');
+        }
+
+        function gameOver() {
+            cancelAnimationFrame(gameLoop);
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+            document.getElementById('resultText').innerHTML = `完成数: ${score} / ${TARGET_SCORE} 問<br><br>【コーチの解説】<br>さっきの文は<br><span style="color:#f1c40f;">${currentSentence.exp.join(" ")}</span><br>が正しいフォームだ！`;
+        }
+
+        function gameClear() {
+            cancelAnimationFrame(gameLoop);
+            const clearScreen = document.getElementById('clearScreen');
+            const clearTitle = document.getElementById('clearTitle');
+            const clearText = document.getElementById('clearText');
+
+            if (selectedSeconds === 7) {
+                clearTitle.textContent = "県大会 突破！";
+                clearText.innerHTML = "おめでとう！<br>見事【県大会】を制覇した！<br>さらに上を目指して全国へ挑戦しよう！";
+            } else if (selectedSeconds === 5) {
+                clearTitle.textContent = "全国大会 制覇！";
+                clearText.innerHTML = "おめでとう！<br>見事【全国大会】の頂点に立った！<br>君の語順感覚は日本トップレベルだ！";
+            } else if (selectedSeconds === 3) {
+                clearTitle.textContent = "世界大会 優勝！";
+                clearText.innerHTML = "おめでとう！<br>伝説の【世界大会】で完全優勝を果たした！<br>君こそ真の語順マスターだ！";
+            }
+
+            clearScreen.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
